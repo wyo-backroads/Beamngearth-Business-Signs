@@ -7,15 +7,39 @@ local alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 local value = {}
 for i = 1, #alphabet do value[alphabet:byte(i)] = i - 1 end
 local maxRects, maxChars = 384, 60
-local data = {}
+local data, nextRead = {}, {}
+local retrySeconds = 2
 local countryNames
 
+local function validAsset(name, result)
+  if type(result) ~= 'table' then return false end
+  if name == 'glyphs' then return type(result['65'] or result[65]) == 'table' end
+  if name == 'headings' then
+    return type(result.labels) == 'table' and type(result.labels.en) == 'table' and type(result.shapes) == 'table'
+  end
+  return type(result.names) == 'table' and type(result.codes) == 'table' and type(result.regions) == 'table'
+end
+
 local function asset(name)
-  if data[name] == nil then
-    local result = jsonReadFile and jsonReadFile(assetRoot .. name .. '.json')
-    data[name] = type(result) == 'table' and result or false
+  if data[name] then return data[name] end
+  if not jsonReadFile then return nil end
+  -- An enabled mod can receive an update while its ZIP is still mounting.
+  -- Retry failed reads without opening the same file for each nearby sign.
+  local now = os.time()
+  if nextRead[name] and now < nextRead[name] then return nil end
+  nextRead[name] = now + retrySeconds
+  local ok, result = pcall(jsonReadFile, assetRoot .. name .. '.json')
+  if ok and validAsset(name, result) then
+    data[name] = result
   end
   return data[name]
+end
+
+function M.ready()
+  local glyphs, headings = asset('glyphs'), asset('headings')
+  if not glyphs and not headings then return false, 'sign lettering files are not ready' end
+  -- Include availability in the renderer cache key so fallback headings can be replaced by mapped names.
+  return true, nil, (glyphs and 1 or 0) + (headings and 2 or 0)
 end
 
 local function trim(text)
@@ -38,7 +62,7 @@ end
 
 function M.language(country, override, lat, lon)
   local requested = trim(override):lower():gsub('_', '-')
-  local headings = asset('headings')
+  local headings = requested ~= '' and asset('headings')
   if headings and headings.labels[requested] then return requested end
   local geo = asset('countries')
   if not geo then return 'en' end
@@ -82,11 +106,12 @@ local function namePlan(name)
   local glyphs = asset('glyphs')
   if not glyphs then return nil end
   local rects, cursor, count = {}, 0, 0
-  local ellipsis = glyphs['8230']
+  local ellipsis = glyphs['8230'] or glyphs[8230]
   local spare = ellipsis and #ellipsis[4] / 4 or 0
   for char in name:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
     local gap = char == ' ' or char == '\194\160' or char == '\227\128\128'
-    local glyph = not gap and glyphs[tostring(codepoint(char))]
+    local code = not gap and codepoint(char)
+    local glyph = code and (glyphs[tostring(code)] or glyphs[code])
     if not gap and not glyph then return nil end
     if count >= maxChars or glyph and #rects + #glyph[4] / 4 > maxRects - spare then
       if ellipsis then addGlyph(rects, ellipsis, cursor) end

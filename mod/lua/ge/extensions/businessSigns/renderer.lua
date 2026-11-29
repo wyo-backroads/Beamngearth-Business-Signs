@@ -1,9 +1,11 @@
 -- Static decoration, streamed as small render-only shapes. ProceduralMesh also
 -- contributes to the global collision tree, even after disableCollision().
 local text = require('businessSigns/text')
+local version = require('businessSigns/version')
 
 local M = {}
-local FOLDER = '/temp/beamngBusinessSigns/'
+local VERSION_KEY = version:gsub('[^%w]', '_')
+local FOLDER = '/temp/beamngBusinessSigns_' .. VERSION_KEY .. '/'
 local GROUP = 'BeamNGBusinessSigns'
 local MATERIAL_FILE = '/art/businessSigns/main.materials.json'
 local MATERIAL = 'bneBusinessSigns_'
@@ -23,13 +25,32 @@ local ink = MATERIAL .. 'ink'
 local active = {}
 local activeBank = 0
 local lastKey
+local nextWarning = 0
 
 local function pathFor(bank, batch)
   return FOLDER .. string.format('boards_%d_%d', bank, batch)
 end
 
+local function nameFor(bank, batch)
+  return string.format('BeamNGBusinessSignsBoard_%s_%d_%d', VERSION_KEY, bank, batch)
+end
+
 local function remove(path)
   if FS and FS:fileExists(path) then FS:removeFile(path) end
+end
+
+local function removeCache(base)
+  remove(base .. '.cdae')
+  -- BeamNG also writes its compiled shape in temp/<lowercase VFS path>.
+  remove('/temp' .. base:lower() .. '.cdae')
+end
+
+local function warn(message)
+  local now = os.time()
+  if log and now >= nextWarning then
+    nextWarning = now + 30
+    log('W', 'businessSigns', tostring(message))
+  end
 end
 
 function M.clear()
@@ -40,7 +61,7 @@ function M.clear()
     for i = 1, MAX_BATCHES do
       local base = pathFor(bank, i)
       remove(base .. '.dae')
-      remove(base .. '.cdae')
+      removeCache(base)
     end
   end
 end
@@ -165,10 +186,12 @@ end
 local function render(batch, bank, index, group, new)
   local base = pathFor(bank, index)
   local path = base .. '.dae'
-  remove(base .. '.cdae')
+  local name = nameFor(bank, index)
   remove(path)
-  writeFile(path, encodeDae(batch))
-  if not FS:fileExists(path) then error('could not write ' .. path) end
+  removeCache(base)
+  if writeFile(path, encodeDae(batch)) == false or not FS:fileExists(path) then
+    error('could not write sign mesh ' .. path)
+  end
   local obj = createObject('TSStatic')
   new[#new + 1] = obj
   obj:setField('shapeName', 0, path)
@@ -177,7 +200,9 @@ local function render(batch, bank, index, group, new)
   obj:setField('dynamic', 0, 'true')
   obj.canSave = false
   obj:setPosition(vec3(batch.x, batch.y, batch.z))
-  if obj:registerObject('') == false then error('could not load ' .. path) end
+  if obj:registerObject(name) == false or not scenetree.findObject(name) then
+    error('could not register sign mesh ' .. path)
+  end
   group:addObject(obj)
 end
 
@@ -204,26 +229,31 @@ function M.replace(signs)
   if #active > 0 and not scenetree.findObject(GROUP) then
     active, activeBank, lastKey = {}, 0, nil
   end
-  local key = keyFor(signs)
-  if key == lastKey then return true end
-  local batches = batchesFor(signs)
-  if #batches == 0 then
-    M.clear()
-    lastKey = key
-    return true
+  local ready, why, assets = text.ready()
+  if not ready then
+    warn(why)
+    return false, why
   end
-  if not FS:directoryExists(FOLDER) then FS:directoryCreate(FOLDER, true) end
-  if not scenetree.findObject(ink) then loadJsonMaterialsFile(MATERIAL_FILE) end
-  local group, new = sceneGroup(), {}
+  local key = assets .. '\0' .. keyFor(signs)
+  if key == lastKey then return true end
+  local new = {}
   -- Keep the displayed bank alive until the other bank finishes importing.
   local bank = activeBank == 1 and 2 or 1
-  local ok, why = pcall(function()
+  local ok, failure = pcall(function()
+    local batches = batchesFor(signs)
+    if #batches == 0 then error('no sign lettering could be built') end
+    if not FS:directoryExists(FOLDER) then FS:directoryCreate(FOLDER, true) end
+    if not scenetree.findObject(ink) then
+      loadJsonMaterialsFile(MATERIAL_FILE)
+      if not scenetree.findObject(ink) then error('could not load sign materials ' .. MATERIAL_FILE) end
+    end
+    local group = sceneGroup()
     for i, batch in ipairs(batches) do render(batch, bank, i, group, new) end
   end)
   if not ok then
-    for _, obj in ipairs(new) do obj:delete() end
-    if log then log('W', 'businessSigns', tostring(why)) end
-    return false
+    for _, obj in ipairs(new) do pcall(obj.delete, obj) end
+    warn(failure)
+    return false, failure
   end
   for _, obj in ipairs(active) do obj:delete() end
   active, activeBank, lastKey = new, bank, key

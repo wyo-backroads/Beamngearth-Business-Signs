@@ -4,6 +4,7 @@ local supported = true
 local rebasing = false
 local pose = { x = 0, y = 0, lat = 48.85, lon = 2.35, anchorLat = 48.85, anchorLon = 2.35 }
 
+package.loaded['businessSigns/version'] = dofile('mod/lua/ge/extensions/businessSigns/version.lua')
 package.loaded['businessSigns/places'] = {
   categories = {'bakery'},
   filter = function(p) return p end,
@@ -44,7 +45,8 @@ beamngEarth_api = {
 
 local extension = assert(loadfile('mod/lua/ge/extensions/beamngBusinessSigns.lua'))()
 local function result(id)
-  return {buildings = {{id = 'footprint'}}, places = {{id = id, label = 'Boulangerie', category = 'bakery'}}}
+  return {complete = true, buildings = {{id = 'footprint'}},
+    places = {{id = id, label = 'Boulangerie', category = 'bakery'}}}
 end
 
 extension.onExtensionLoaded()
@@ -65,10 +67,19 @@ assert(#rendered == 1 and rendered[1][1].language == 'fr')
 pose.x = 80
 extension.onUpdate(1)
 assert(#queryCalls == 2)
-queryCalls[1](result('stale'))
+queryCalls[2]({pending = true, complete = false, places = {}, buildings = {}})
+pose.x = 160
+extension.onUpdate(6)
+local status = extension.status()
+assert(#queryCalls == 2 and status.requestPending, 'keep the nearby pending request after moving 80 m')
+assert(status.places == 1 and status.buildings == 1 and status.requestPlaces == 0,
+  'a cached-empty result must preserve previously usable map data')
+assert(rendered[#rendered][1].id == 'first')
+pose.x = 150
 queryCalls[2](result('current'))
 extension.onUpdate(1)
 assert(rendered[#rendered][1].id == 'current')
+assert(extension.status().renderer == 'accepted')
 
 rebasing = true
 extension.onUpdate(1)
@@ -82,6 +93,18 @@ assert(#queryCalls == 3 and rendered[#rendered][1].id == 'current')
 queryCalls[3](result('new anchor'))
 extension.onUpdate(1)
 assert(rendered[#rendered][1].id == 'new anchor')
+
+pose.x = 80
+extension.onUpdate(6)
+assert(#queryCalls == 4)
+queryCalls[4]({pending = true, complete = false})
+pose.x = 300
+extension.onUpdate(6)
+assert(#queryCalls == 5, 'refresh a pending request once the player moves outside its useful coverage')
+queryCalls[4](result('stale'))
+queryCalls[5](result('in range'))
+extension.onUpdate(1)
+assert(rendered[#rendered][1].id == 'in range')
 
 extension.onExtensionUnloaded()
 assert(clears == 3)

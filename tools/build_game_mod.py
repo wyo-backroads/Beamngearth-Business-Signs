@@ -11,7 +11,7 @@ FILENAME = "beamng-earth-business-signs.zip"
 REQUIRED = (
     "scripts/beamngBusinessSigns/modScript.lua",
     "lua/ge/extensions/beamngBusinessSigns.lua",
-    *(f"lua/ge/extensions/businessSigns/{module}.lua" for module in ("places", "placement", "renderer", "text")),
+    *(f"lua/ge/extensions/businessSigns/{module}.lua" for module in ("places", "placement", "renderer", "text", "version")),
     *(f"art/businessSigns/{filename}" for filename in (
         "countries.json", "glyphs.json", "headings.json", "main.materials.json", "FONT-OFL.txt",
         "RobotoCondensed-OFL.txt",
