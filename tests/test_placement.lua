@@ -9,14 +9,14 @@ local function rect(id, x0, y0, x1, y1)
   return { id = id, outline = { {y0,x0}, {y1,x0}, {y1,x1}, {y0,x1}, {y0,x0} }, class = 'retail' }
 end
 
-local function poi(id, x, y, category)
-  return { id = id, lat = y, lon = x, category = category or 'bakery' }
+local function poi(id, x, y, category, variant)
+  return { id = id, lat = y, lon = x, category = category or 'bakery', variant = variant }
 end
 
 local buildings = {rect('b', 0, 0, 12, 8)}
 local api = {toGame = function(lat, lon) return lon, lat, 0 end}
 local pose = {x = 6, y = -5, z = 0, alt = 0}
-local labels = {bakery = 'Ofenfreunde', cafe = 'Kaffeepause'}
+local labels = {bakery = {'Ofenfreunde', 'Brotstube'}, cafe = {'Kaffeepause'}}
 function vec3(x, y, z) return {x=x, y=y, z=z} end
 
 local function mockCollision(wallRise, frontY, slope, wallX)
@@ -63,8 +63,15 @@ close(signs[1].y, 0.292)
 close(signs[1].z, 3.15)
 close(signs[1].dx, 1 / math.sqrt(1 + 0.06 * 0.06))
 close(signs[1].dy, 0.06 / math.sqrt(1 + 0.06 * 0.06))
-close(signs[1].width, 0.30 * #labels.bakery + 0.8)
-assert(signs[1].category == 'bakery' and signs[1].label == nil)
+close(signs[1].width, 0.30 * #labels.bakery[1] + 0.8)
+assert(signs[1].category == 'bakery' and signs[1].variant == 1 and signs[1].label == nil)
+
+local distantPose = {x = -286, y = -5, z = 0, alt = 0}
+signs = placement.place(api, {poi('far', 6, 1, 'bakery', 2)}, buildings, distantPose, labels)
+assert(#signs == 1 and signs[1].variant == 2, 'places 292 m away with loaded walls can get signs')
+close(signs[1].width, 0.30 * #labels.bakery[2] + 0.8)
+distantPose.x = -295
+assert(#placement.place(api, {poi('too-far', 6, 1)}, buildings, distantPose, labels) == 0)
 
 mockCollision(3.0, 0, 0, true)
 signs = placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels)
@@ -116,5 +123,17 @@ assert(#placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels) == 0)
 local rays = mockCollision(0, 0, 0, true)
 local many = {}
 for i = 1, 100 do many[i] = poi('p' .. tostring(i), 6, 1) end
-assert(#placement.place(api, many, buildings, pose, labels) == 0 and rays() <= 384)
+assert(#placement.place(api, many, buildings, pose, labels) == 0 and rays() == 512)
+
+local complex = {id = 'many-walls', outline = {}, class = 'commercial'}
+for i = 0, 190 do
+  local angle = i * 2 * math.pi / 190
+  complex.outline[#complex.outline + 1] = {100 * math.sin(angle), -160 + 100 * math.cos(angle)}
+end
+rays = mockCollision(7, 0, 0, true)
+local approaching = {x = -140, y = 0, z = 0, alt = 0}
+signs = placement.place(api, {poi('failed-facade', -160, 0), poi('available', 6, 1)},
+                        {complex, buildings[1]}, approaching, labels)
+assert(#signs == 1 and signs[1].id == 'available' and rays() <= 64,
+       'one failed high-complexity footprint cannot spend the other places’ ray budget')
 print('Storefront façade placement passed')

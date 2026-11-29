@@ -4,14 +4,17 @@ local EDGE_CLEARANCE = 0.35
 local TENANT_GAP = 0.35
 local DUPLICATE_PIN_DISTANCE = 0.75
 local MIN_WIDTH = 1.65
-local MAX_SIGNS = 24
+local MAX_SIGNS = 36
 local MAX_PER_BUILDING = 6
-local MAX_DISTANCE = 150
-local MAX_PROBES = 384
+local MAX_PROBES = 512
+local MAX_PROBES_PER_PLACE = 54
 local WALL_TOLERANCE = 1.25
 local PANEL_FLATNESS = 0.018
 local PANEL_HEIGHT = 0.75
 local WALL_START = 3.5
+
+-- Stock near road tiles start adding building colliders at 320 m from the car.
+M.MAX_DISTANCE = 300
 
 local excluded = {
   bridge_pier = true, bridge_structure = true, carport = true, garage = true, garages = true,
@@ -210,7 +213,7 @@ local function panel(ray, host, buildings, wall, slot, place, z)
     local sx, sy, dx, dy = confirmWall(ray, wall, x, y, height, slot.width)
     if sx then
       return {
-        id = place.id, category = place.category, x = sx, y = sy, z = height, dx = dx, dy = dy,
+        id = place.id, category = place.category, variant = place.variant, x = sx, y = sy, z = height, dx = dx, dy = dy,
         width = slot.width, height = PANEL_HEIGHT,
       }
     end
@@ -233,17 +236,20 @@ function M.place(api, places, rows, pose, labels)
   local signs = {}
   if not (api and type(api.toGame) == 'function' and castRayStatic and vec3
           and pose and finite(pose.x) and finite(pose.y) and finite(pose.z) and type(labels) == 'table') then return signs end
+  local rangeSquared = M.MAX_DISTANCE * M.MAX_DISTANCE
   local candidates = {}
   for _, p in ipairs(places or {}) do
-    local label = labels[p.category]
+    local variant = p.variant or 1
+    local variants = labels[p.category]
+    local label = type(variants) == 'table' and variants[variant]
     if p.id and type(label) == 'string' and label:match('%S') and finite(p.lat) and finite(p.lon) then
       local x, y = api.toGame(p.lat, p.lon, pose.alt)
       if finite(x) and finite(y) then
         local distance2 = squared(x - pose.x, y - pose.y)
-        if distance2 <= MAX_DISTANCE * MAX_DISTANCE then
+        if distance2 <= rangeSquared then
           local characters = #(label:gsub('[\128-\191]', ''))
-          candidates[#candidates + 1] = { id = tostring(p.id), category = p.category, x = x, y = y, distance2 = distance2,
-                                         width = clamp(0.30 * characters + 0.8, 2.2, 7.5) }
+          candidates[#candidates + 1] = { id = tostring(p.id), category = p.category, variant = variant,
+                                         x = x, y = y, distance2 = distance2, width = clamp(0.30 * characters + 0.8, 2.2, 7.5) }
         end
       end
     end
@@ -256,9 +262,9 @@ function M.place(api, places, rows, pose, labels)
   end)
   local graph = map and type(map.getMap) == 'function' and type(map.findClosestRoad) == 'function' and map.getMap()
   local nodes = graph and graph.nodes
-  local probes = 0
+  local probes, probeLimit = 0, MAX_PROBES
   local function ray(x, y, z, dx, dy, dz, reach)
-    if probes >= MAX_PROBES then return end
+    if probes >= probeLimit then return end
     probes = probes + 1
     local distance = castRayStatic(vec3(x, y, z), vec3(dx, dy, dz), reach)
     if finite(distance) and distance > 0.001 and distance < reach then return distance end
@@ -273,10 +279,12 @@ function M.place(api, places, rows, pose, labels)
           or (building.area == host.area and building.id < host.id)) then host = building end
     end
     if host and #host.pins < MAX_PER_BUILDING and not seen[place.id] and not isDuplicatePin(host.pins, place) then
+      probeLimit = math.min(MAX_PROBES, probes + MAX_PROBES_PER_PLACE)
       local sign
       for _, wall in ipairs(facades(host, place, nodes, pose.z)) do
         local slots = host.slots[wall.index] or {}
         for _, slot in ipairs(freeSlots(slots, wall, place.width)) do
+          if probes >= probeLimit then break end
           sign = panel(ray, host, buildings, wall, slot, place, pose.z)
           if sign then
             slots[#slots + 1] = { first = slot.center - slot.width / 2, last = slot.center + slot.width / 2 }
@@ -287,7 +295,7 @@ function M.place(api, places, rows, pose, labels)
             break
           end
         end
-        if sign or probes >= MAX_PROBES then break end
+        if sign or probes >= probeLimit then break end
       end
     end
   end

@@ -1,5 +1,6 @@
 local M = {}
 
+local names = require('businessSigns/names')
 local places = require('businessSigns/places')
 local placement = require('businessSigns/placement')
 local renderer = require('businessSigns/renderer')
@@ -11,22 +12,24 @@ local QUERY_MIN_SECONDS = 6
 local QUERY_RETRY_SECONDS = 18
 local QUERY_REFRESH_SECONDS = 45
 local QUERY_DISTANCE = 75
-local QUERY_RADIUS = 325
-local PLACEMENT_RADIUS = 150
-local QUERY_PENDING_DISTANCE = QUERY_RADIUS - PLACEMENT_RADIUS
+local QUERY_RADIUS = 500
+local QUERY_LEAD = 90
+local QUERY_LEAD_MIN_SPEED = 3
+local QUERY_PENDING_DISTANCE = QUERY_RADIUS - placement.MAX_DISTANCE
 local QUERY_PENDING_TIMEOUT = 155 -- API v1 times out its own callbacks after 150 seconds.
 local PLACEMENT_SECONDS = 4
 local PLACEMENT_DISTANCE = 25
 
 local clock, nextPoll, nextQuery = 0, 0, 0
 local anchorLat, anchorLon
-local request, response, lastPlacement, shown
+local request, response, previousResponse, lastPlacement, shown
+local variantMemory = names.new()
 local apiReason = 'waiting for BeamNG.Earth'
 local placedCount = 0
 local rendererResult, rendererError
 
 local function reset()
-  request, response, lastPlacement = nil, nil, nil
+  request, response, previousResponse, lastPlacement = nil, nil, nil, nil
   anchorLat, anchorLon = nil, nil
   nextPoll, nextQuery = clock, clock
   if shown then renderer.clear() end
@@ -37,6 +40,35 @@ end
 local function distanceSquared(pose, point)
   local dx, dy = pose.x - point.x, pose.y - point.y
   return dx * dx + dy * dy
+end
+
+local function queryCenter(api, pose)
+  local east, north = pose.ve or 0, pose.vn or 0
+  local speed = math.sqrt(east * east + north * north)
+  if speed >= QUERY_LEAD_MIN_SPEED and speed < math.huge and type(api.toGeo) == 'function' then
+    local x = pose.x + QUERY_LEAD * east / speed
+    local y = pose.y + QUERY_LEAD * north / speed
+    local lat, lon = api.toGeo(x, y, pose.z)
+    if type(lat) == 'number' and lat >= -90 and lat <= 90 and type(lon) == 'number' and lon >= -180 and lon <= 180 then
+      return {x = x, y = y, lat = lat, lon = lon}
+    end
+  end
+  return {x = pose.x, y = pose.y, lat = pose.lat, lon = pose.lon}
+end
+
+local function mergedRows(current, previous)
+  if not previous then return current end
+  local rows, seen = {}, {}
+  for _, snapshot in ipairs({ current, previous }) do
+    for _, row in ipairs(snapshot) do
+      local id = row.id or row
+      if not seen[id] then
+        seen[id] = true
+        rows[#rows + 1] = row
+      end
+    end
+  end
+  return rows
 end
 
 local function readyApi()
@@ -51,11 +83,12 @@ local function readyApi()
 end
 
 local function requestPlaces(api, pose)
-  local query = { x = pose.x, y = pose.y, time = clock, pending = true }
+  local center = queryCenter(api, pose)
+  local query = { x = pose.x, y = pose.y, center = center, time = clock, pending = true }
   request = query
   nextQuery = clock + QUERY_MIN_SECONDS
 
-  local id, why = api.buildings(pose.lat, pose.lon, {
+  local id, why = api.buildings(center.lat, center.lon, {
     radius = QUERY_RADIUS, limit = 200, categories = places.categories,
   }, function(result)
     if request ~= query then return end
@@ -69,8 +102,13 @@ local function requestPlaces(api, pose)
     query.incomplete = result.complete == false
     -- The first callback can contain only cached rows. Keep a usable snapshot until it can be replaced.
     if result.complete ~= true and (#buildings == 0 or #filtered == 0) then return end
+    -- Follow-up callbacks refine this query without displacing its previous area.
+    if response and response.query ~= query then previousResponse = response end
+    if result.complete == true and previousResponse and distanceSquared(center, previousResponse.query.center) < 1 then
+      previousResponse = nil
+    end
     response = {
-      x = query.x, y = query.y, buildings = buildings, places = filtered,
+      query = query, buildings = buildings, places = filtered,
     }
     lastPlacement = nil
   end)
@@ -84,7 +122,9 @@ local function shouldQuery(pose)
   if not request then return true end
   local distance2 = distanceSquared(pose, request)
   if request.pending then
-    return distance2 >= QUERY_PENDING_DISTANCE * QUERY_PENDING_DISTANCE or clock - request.time >= QUERY_PENDING_TIMEOUT
+    local coverage2 = QUERY_PENDING_DISTANCE * QUERY_PENDING_DISTANCE
+    return distance2 >= coverage2 or distanceSquared(pose, request.center) >= coverage2
+        or clock - request.time >= QUERY_PENDING_TIMEOUT
   end
   local interval = (request.error or request.incomplete) and QUERY_RETRY_SECONDS or QUERY_REFRESH_SECONDS
   return distance2 >= QUERY_DISTANCE * QUERY_DISTANCE or clock - request.finished >= interval
@@ -92,9 +132,16 @@ end
 
 local function updateSigns(api, pose)
   if not response then return end
-  if distanceSquared(pose, response) > QUERY_RADIUS * QUERY_RADIUS then
+  local radius2 = QUERY_RADIUS * QUERY_RADIUS
+  if previousResponse and distanceSquared(pose, previousResponse.query.center) > radius2 then
+    previousResponse = nil
+  end
+  if distanceSquared(pose, response.query.center) > radius2 then
+    response, previousResponse, lastPlacement = previousResponse, nil, nil
+  end
+  if not response then
     if shown then renderer.clear() end
-    shown, response, lastPlacement = nil, nil, nil
+    shown = nil
     placedCount, rendererResult, rendererError = 0, nil, nil
     return
   end
@@ -109,7 +156,10 @@ local function updateSigns(api, pose)
     rendererResult, rendererError = 'failed', 'sign lettering is not ready'
     return
   end
-  local signs = placement.place(api, response.places, response.buildings, pose, labels)
+  local placesForPlacement = mergedRows(response.places, previousResponse and previousResponse.places)
+  local buildingsForPlacement = mergedRows(response.buildings, previousResponse and previousResponse.buildings)
+  names.assign(placesForPlacement, variantMemory)
+  local signs = placement.place(api, placesForPlacement, buildingsForPlacement, pose, labels)
   placedCount = #signs
   for _, sign in ipairs(signs) do
     sign.language = sign.language or language

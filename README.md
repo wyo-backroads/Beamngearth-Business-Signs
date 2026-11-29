@@ -8,7 +8,9 @@ Use **BeamNG.Earth v1.10.1-beta** or a later version with the Places and Buildin
 
 If the release links to the ZIP in its notes, use the manual installation above. BeamNG.Earth's **Add from GitHub** requires an attached release asset.
 
-In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Overture Places supplies the locations and categories. Storefronts show fictional signs such as **Town Bakery**, **Corner Café**, and **Town Market**, with localized wording in the add-on's 50 supported language variants. Public buildings use their local category labels. Roboto Condensed Bold is the main sign font, with Noto as a fallback.
+In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Overture Places supplies the locations and categories. Each business type has 20 fictional sign names in each of the add-on's 50 supported language variants. Nearby businesses of the same type get different names while choices are available. Public buildings use their local category labels. Roboto Condensed Bold is the main sign font, with Noto as a fallback.
+
+Signs can appear up to 300 m away once BeamNG.Earth has sent the building outline and loaded the wall's collision mesh. While driving, the add-on looks ahead along your direction of travel to find buildings earlier.
 
 ## If signs are missing
 

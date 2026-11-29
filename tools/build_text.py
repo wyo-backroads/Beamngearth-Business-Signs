@@ -18,11 +18,13 @@ FONT_DIR = SOURCE / "storefront-fonts"
 SIGN_FONTS = ROOT / "tools" / "fonts"
 ASSETS = ROOT / "mod" / "art" / "businessSigns"
 LABELS = Path(__file__).with_name("sign_labels.json")
+DISTRICTS = Path(__file__).with_name("sign_districts.json")
 COUNTRIES_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/"
                  "geojson/ne_110m_admin_0_countries.geojson")
 COUNTRIES_HASH = "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f"
 MAX_RECTS = 384
 CIVIC = {"townhall", "police", "hospital"}
+NAME_COUNT = 20
 
 sys.path.insert(0, str(SOURCE))
 from storefrontlocale import TRANSLATIONS, language_for  # noqa: E402
@@ -73,7 +75,7 @@ def headings(coverage, labels):
         codes = {code for low, high in entry["ranges"] for code in range(low, high + 1)}
         fonts.append((font, codes))
     result = {}
-    for value in sorted({label for row in labels.values() for label in row.values()}):
+    for value in sorted({label for row in labels.values() for names in row.values() for label in names}):
         codes = {ord(char) for char in value if char not in "\u200c\u200d"}
         font = next((font for font, covered in fonts if codes <= covered), None)
         if font is None:
@@ -128,7 +130,8 @@ def country_data(data):
     codes.update({code: language_for(code) for code in
                   (a + b for a in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" for b in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
                   if language_for(code) != "en"})
-    return {"names": aliases, "codes": codes, "regions": [region for _, region in sorted(regions)]}
+    return {"names": aliases, "codes": codes, "locales": dict.fromkeys(TRANSLATIONS, True),
+            "regions": [region for _, region in sorted(regions)]}
 
 
 def write_json(path, data):
@@ -137,14 +140,27 @@ def write_json(path, data):
 
 def sign_labels():
     names = json.loads(LABELS.read_bytes())
-    if names.keys() != TRANSLATIONS.keys():
+    districts = json.loads(DISTRICTS.read_bytes())
+    if names.keys() != TRANSLATIONS.keys() or districts.keys() != names.keys():
         raise ValueError("Fictional sign locales do not match the supported languages")
     labels = {}
     for language, localized in names.items():
         defaults = TRANSLATIONS[language]
         if localized.keys() != defaults.keys() - CIVIC:
             raise ValueError(f"Incomplete fictional storefront labels for {language}")
-        labels[language] = {**localized, **{key: defaults[key] for key in sorted(CIVIC)}}
+        if len(districts[language]) != NAME_COUNT - 1 or len(set(districts[language])) != NAME_COUNT - 1:
+            raise ValueError(f"Expected {NAME_COUNT - 1} distinct sign districts for {language}")
+        names_by_type = {key: [defaults[key]] for key in sorted(CIVIC)}
+        for category, label in localized.items():
+            kind = defaults[category]
+            if language == "en":
+                variants = [f"{district} {kind}" for district in districts[language]]
+            else:
+                variants = [f"{kind} - {district}" for district in districts[language]]
+            names_by_type[category] = [label, *variants]
+            if len(set(names_by_type[category])) != NAME_COUNT:
+                raise ValueError(f"Duplicate {category} signs for {language}")
+        labels[language] = names_by_type
     return labels
 
 
@@ -168,7 +184,12 @@ def main():
     coverage.extend(dict(entry, file=FONT_DIR / entry["file"]) for entry in fallback)
     labels = sign_labels()
     write_json(ASSETS / "countries.json", country_data(json.loads(geography)))
-    write_json(ASSETS / "headings.json", {"labels": labels, "shapes": headings(coverage, labels)})
+    shapes = headings(coverage, labels)
+    output = ASSETS / "catalogs"
+    output.mkdir(exist_ok=True)
+    for language, localized in labels.items():
+        used = sorted({label for variants in localized.values() for label in variants})
+        write_json(output / f"{language}.json", {"labels": localized, "shapes": {label: shapes[label] for label in used}})
     shutil.copyfile(FONT_DIR / "OFL.txt", ASSETS / "FONT-OFL.txt")
     shutil.copyfile(SIGN_FONTS / "RobotoCondensed-OFL.txt", ASSETS / "RobotoCondensed-OFL.txt")
 

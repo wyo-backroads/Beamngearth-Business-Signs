@@ -1,6 +1,7 @@
 """Package the native Business Signs game mod for BeamNG.Earth's Add-ons menu."""
 
 import argparse
+import json
 from pathlib import Path
 import zipfile
 
@@ -11,9 +12,11 @@ FILENAME = "beamng-earth-business-signs.zip"
 REQUIRED = (
     "scripts/beamngBusinessSigns/modScript.lua",
     "lua/ge/extensions/beamngBusinessSigns.lua",
-    *(f"lua/ge/extensions/businessSigns/{module}.lua" for module in ("places", "placement", "renderer", "text", "version")),
+    *(f"lua/ge/extensions/businessSigns/{module}.lua" for module in (
+        "names", "places", "placement", "renderer", "text", "version",
+    )),
     *(f"art/businessSigns/{filename}" for filename in (
-        "countries.json", "headings.json", "main.materials.json", "FONT-OFL.txt",
+        "countries.json", "catalogs/en.json", "main.materials.json", "FONT-OFL.txt",
         "RobotoCondensed-OFL.txt",
     )),
 )
@@ -24,6 +27,11 @@ def build(output):
     missing = sorted(set(REQUIRED) - files.keys())
     if missing:
         raise ValueError(f"Missing game mod files: {', '.join(missing)}")
+    locales = json.loads(files["art/businessSigns/countries.json"].read_bytes())["locales"]
+    missing = sorted(f"art/businessSigns/catalogs/{locale}.json" for locale in locales
+                     if f"art/businessSigns/catalogs/{locale}.json" not in files)
+    if missing:
+        raise ValueError(f"Missing localized sign catalogs: {', '.join(missing)}")
     files["LICENSE"] = ROOT / "LICENSE"
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:

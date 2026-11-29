@@ -4,14 +4,15 @@ local M = {}
 local assetRoot = '/art/businessSigns/'
 local data, nextRead = {}, {}
 local retrySeconds = 2
-local countryNames
+local countryNames, loadedCatalog
 
 local function validAsset(name, result)
   if type(result) ~= 'table' then return false end
-  if name == 'headings' then
-    return type(result.labels) == 'table' and type(result.labels.en) == 'table' and type(result.shapes) == 'table'
+  if name == 'countries' then
+    return type(result.names) == 'table' and type(result.codes) == 'table'
+      and type(result.locales) == 'table' and type(result.regions) == 'table'
   end
-  return type(result.names) == 'table' and type(result.codes) == 'table' and type(result.regions) == 'table'
+  return type(result.labels) == 'table' and type(result.shapes) == 'table'
 end
 
 local function asset(name)
@@ -24,13 +25,24 @@ local function asset(name)
   nextRead[name] = now + retrySeconds
   local ok, result = pcall(jsonReadFile, assetRoot .. name .. '.json')
   if ok and validAsset(name, result) then
+    if name ~= 'countries' then
+      if loadedCatalog then data[loadedCatalog] = nil end
+      loadedCatalog = name
+    end
     data[name] = result
+    nextRead[name] = nil
   end
   return data[name]
 end
 
-function M.ready()
-  if not asset('headings') then return false, 'sign lettering is not ready' end
+local function catalog(language)
+  local geo = asset('countries')
+  local locale = geo and geo.locales[language] and language or 'en'
+  return asset('catalogs/' .. locale)
+end
+
+function M.ready(language)
+  if not catalog(language) then return false, 'sign lettering is not ready' end
   return true
 end
 
@@ -54,10 +66,9 @@ end
 
 function M.language(country, override, lat, lon)
   local requested = trim(override):lower():gsub('_', '-')
-  local headings = requested ~= '' and asset('headings')
-  if headings and headings.labels[requested] then return requested end
   local geo = asset('countries')
   if not geo then return 'en' end
+  if geo.locales[requested] then return requested end
   if not countryNames then
     countryNames = {}
     for name, code in pairs(geo.names) do countryNames[trim(name):lower()] = code end
@@ -79,15 +90,15 @@ function M.language(country, override, lat, lon)
 end
 
 function M.labels(language)
-  local headings = asset('headings')
-  return headings and (headings.labels[language] or headings.labels.en)
+  local localized = catalog(language)
+  return localized and localized.labels
 end
 
-function M.plan(category, language)
-  local headings = asset('headings')
-  if not headings then return nil end
-  local labels = headings.labels[language] or headings.labels.en
-  return headings.shapes[labels[category]]
+function M.plan(category, language, variant)
+  local localized = catalog(language)
+  local labels = localized and localized.labels[category]
+  if not labels then return nil end
+  return localized.shapes[labels[variant or 1] or labels[1]]
 end
 
 return M
