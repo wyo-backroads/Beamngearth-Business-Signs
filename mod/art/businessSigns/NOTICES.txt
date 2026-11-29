@@ -1,6 +1,9 @@
-The storefront lettering is derived from Google's Noto fonts, distributed under
-the SIL Open Font License 1.1. The license and the font copyright notices are in
-FONT-OFL.txt. The add-on bundles glyph geometry and shaped headings.
+Storefront lettering is derived from Roboto Condensed Bold and Google's Noto
+fonts, distributed under the SIL Open Font License 1.1. See RobotoCondensed-OFL.txt
+and FONT-OFL.txt. The add-on bundles glyph geometry and shaped headings.
+
+Roboto Condensed source:
+https://github.com/google/fonts/tree/ae50998cbcab558ae1f047ad5c724ec7261980ca/ofl/robotocondensed
 
 Country outlines and name aliases use Natural Earth 1:110m admin-0 countries,
 version 5.1.2. Made with Natural Earth. The map data is in the public domain.

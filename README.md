@@ -6,9 +6,9 @@ Business Signs is a game mod that adds street-facing signs to mapped shops, rest
 
 Use **BeamNG.Earth v1.10.1-beta** or a later version with the Places and Buildings add-on API. Download `beamng-earth-business-signs.zip` from the release notes, put it in your BeamNG.drive `mods` folder as-is, and restart the game with your regular BeamNG.Earth launcher. [Download the game mod](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/latest)
 
-The v0.2.0 release uses a download link in its notes. BeamNG.Earth's **Add from GitHub** requires an attached release asset.
+If the release links to the ZIP in its notes, use the manual installation above. BeamNG.Earth's **Add from GitHub** requires an attached release asset.
 
-In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Signs appear as nearby places and building walls load. Overture Places supplies mapped names and categories. The mod uses a localized category label if the bundled glyphs can't draw a mapped name. Businesses without a name in the Places API can't be placed by this add-on.
+In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Signs appear as nearby places and building walls load. Overture Places supplies mapped names and categories. Roboto Condensed Bold is the main sign font, with Noto as a fallback. The mod uses a localized category label if the bundled glyphs can't draw a mapped name. Businesses without a name in the Places API can't be placed by this add-on.
 
 ## Remove
 

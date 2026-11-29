@@ -14,6 +14,7 @@ REQUIRED = (
     *(f"lua/ge/extensions/businessSigns/{module}.lua" for module in ("places", "placement", "renderer", "text")),
     *(f"art/businessSigns/{filename}" for filename in (
         "countries.json", "glyphs.json", "headings.json", "main.materials.json", "FONT-OFL.txt",
+        "RobotoCondensed-OFL.txt",
     )),
 )
 

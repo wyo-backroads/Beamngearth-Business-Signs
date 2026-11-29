@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "feature" / "server"
 FONT_DIR = SOURCE / "storefront-fonts"
+SIGN_FONTS = ROOT / "tools" / "fonts"
 ASSETS = ROOT / "mod" / "art" / "businessSigns"
 COUNTRIES_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/"
                  "geojson/ne_110m_admin_0_countries.geojson")
@@ -56,13 +57,20 @@ def rasterize(font, value):
     return image.crop(box), left + box[0], top + box[1]
 
 
+def load_font(entry, size, layout_engine):
+    font = ImageFont.truetype(str(entry["file"]), size, layout_engine=layout_engine)
+    if "weight" in entry:
+        font.set_variation_by_axes([entry["weight"]])
+    return font
+
+
 def glyphs(coverage):
     """Bake simple glyphs as compact rectangle runs, ordered by preferred font."""
     result = {}
     for entry in coverage:
         if entry.get("requires_shaping"):
             continue
-        font = ImageFont.truetype(str(FONT_DIR / entry["file"]), 18, layout_engine=ImageFont.Layout.BASIC)
+        font = load_font(entry, 18, ImageFont.Layout.BASIC)
         for low, high in entry["ranges"]:
             for code in range(low, high + 1):
                 if str(code) in result:
@@ -86,7 +94,7 @@ def headings(coverage):
     """Shape complete category names so ligatures and right-to-left text work in the game."""
     fonts = []
     for entry in coverage:
-        font = ImageFont.truetype(str(FONT_DIR / entry["file"]), 38, layout_engine=ImageFont.Layout.RAQM)
+        font = load_font(entry, 38, ImageFont.Layout.RAQM)
         codes = {code for low, high in entry["ranges"] for code in range(low, high + 1)}
         fonts.append((font, codes))
     result = {}
@@ -164,11 +172,15 @@ def main():
             geography = response.read()
     if hashlib.sha256(geography).hexdigest() != COUNTRIES_HASH:
         parser.error("Natural Earth GeoJSON has a different checksum")
-    coverage = json.loads((FONT_DIR / "coverage.json").read_bytes())
+    preferred = json.loads((SIGN_FONTS / "RobotoCondensed.json").read_bytes())
+    fallback = json.loads((FONT_DIR / "coverage.json").read_bytes())
+    coverage = [dict(preferred, file=SIGN_FONTS / preferred["file"])]
+    coverage.extend(dict(entry, file=FONT_DIR / entry["file"]) for entry in fallback)
     write_json(ASSETS / "countries.json", country_data(json.loads(geography)))
     write_json(ASSETS / "glyphs.json", glyphs(coverage))
     write_json(ASSETS / "headings.json", {"labels": TRANSLATIONS, "shapes": headings(coverage)})
     shutil.copyfile(FONT_DIR / "OFL.txt", ASSETS / "FONT-OFL.txt")
+    shutil.copyfile(SIGN_FONTS / "RobotoCondensed-OFL.txt", ASSETS / "RobotoCondensed-OFL.txt")
 
 
 if __name__ == "__main__":
