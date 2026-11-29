@@ -4,15 +4,15 @@ Business Signs is a game mod that adds street-facing signs to mapped shops, rest
 
 ## Install
 
-Use **BeamNG.Earth v1.10.1-beta** or a later version with Add-ons. Start BeamNG.Earth as usual, then open **Pause → Mods → BeamNG.Earth → Add-ons → Add from GitHub**. Paste this repository's URL and click **Install** on the Business Signs card. [Repository](https://github.com/wyo-backroads/Beamngearth-Business-Signs)
+Use **BeamNG.Earth v1.10.1-beta** or a later version with the Places and Buildings add-on API. Download `beamng-earth-business-signs.zip` from the release notes, put it in your BeamNG.drive `mods` folder as-is, and restart the game with your regular BeamNG.Earth launcher. [Download the game mod](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/latest)
 
-You can also put `beamng-earth-business-signs.zip` in your BeamNG.drive `mods` folder as-is and restart the game. [Download the game mod](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/latest)
+The v0.2.0 release uses a download link in its notes. BeamNG.Earth's **Add from GitHub** requires an attached release asset.
 
 In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Signs appear as nearby places and building walls load. Overture Places supplies mapped names and categories. The mod uses a localized category label if the bundled glyphs can't draw a mapped name. Businesses without a name in the Places API can't be placed by this add-on.
 
 ## Remove
 
-Use **Turn off** or **Remove** on the add-on card. For a manual install, remove the ZIP from the game's Mods Manager. If you installed the old v0.1.0 companion server, close it and use its `Uninstall.cmd` before returning to your regular BeamNG.Earth launcher.
+Disable or remove Business Signs in BeamNG.drive's Mods Manager. If you installed the old v0.1.0 companion server, close it and use its `Uninstall.cmd` before returning to your regular BeamNG.Earth launcher.
 
 ## Build
 
