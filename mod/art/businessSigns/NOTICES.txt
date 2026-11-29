@@ -1,0 +1,7 @@
+The storefront lettering is derived from Google's Noto fonts, distributed under
+the SIL Open Font License 1.1. The license and the font copyright notices are in
+FONT-OFL.txt. The add-on bundles glyph geometry and shaped headings.
+
+Country outlines and name aliases use Natural Earth 1:110m admin-0 countries,
+version 5.1.2. Made with Natural Earth. The map data is in the public domain.
+https://www.naturalearthdata.com/about/terms-of-use/

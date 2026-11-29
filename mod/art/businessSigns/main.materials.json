@@ -1,0 +1,44 @@
+{
+  "bneBusinessSigns_brick": {
+    "name": "bneBusinessSigns_brick",
+    "mapTo": "bneBusinessSigns_brick",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.31, 0.105, 0.056, 1], "roughnessFactor": 0.78}]
+  },
+  "bneBusinessSigns_green": {
+    "name": "bneBusinessSigns_green",
+    "mapTo": "bneBusinessSigns_green",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.04, 0.24, 0.16, 1], "roughnessFactor": 0.78}]
+  },
+  "bneBusinessSigns_wine": {
+    "name": "bneBusinessSigns_wine",
+    "mapTo": "bneBusinessSigns_wine",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.25, 0.058, 0.11, 1], "roughnessFactor": 0.78}]
+  },
+  "bneBusinessSigns_blue": {
+    "name": "bneBusinessSigns_blue",
+    "mapTo": "bneBusinessSigns_blue",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.049, 0.16, 0.31, 1], "roughnessFactor": 0.78}]
+  },
+  "bneBusinessSigns_slate": {
+    "name": "bneBusinessSigns_slate",
+    "mapTo": "bneBusinessSigns_slate",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.12, 0.17, 0.20, 1], "roughnessFactor": 0.78}]
+  },
+  "bneBusinessSigns_ink": {
+    "name": "bneBusinessSigns_ink",
+    "mapTo": "bneBusinessSigns_ink",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.97, 0.94, 0.84, 1], "roughnessFactor": 0.72}]
+  }
+}

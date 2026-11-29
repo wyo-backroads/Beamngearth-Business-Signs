@@ -1,34 +1,23 @@
-# BeamNG.Earth Storefront Signs
+# BeamNG.Earth Business Signs
 
-Storefront Signs adds street-facing signs to mapped businesses and public buildings in BeamNG.Earth. It covers bakeries, pharmacies, cafés, bars, restaurants, supermarkets, other shops, town halls, police stations, and hospitals. Signs use mapped local names where the bundled fonts support them, with translated category labels as a fallback. The signs are generated with nearby 3D buildings and use simple panels and lettering.
+Business Signs is a game mod that adds street-facing signs to mapped shops, restaurants, pharmacies, town halls, police stations, hospitals, and other places. It uses BeamNG.Earth's nearby Places and Buildings data and places signs on building walls that have loaded in the game.
 
-## Install and play
+## Install
 
-This preview is built for **BeamNG.Earth v1.10.1-beta** on 64-bit Windows and Linux. Run that version's launcher once to install its game mod. Use 64-bit Python 3.10 or newer with `pip` and internet access for setup. [Matching BeamNG.Earth release](https://github.com/TecnaGamer/BeamNG.Earth/releases/tag/v1.10.1-beta) · [Python downloads](https://www.python.org/downloads/)
+Use **BeamNG.Earth v1.10.1-beta** or a later version with Add-ons. Start BeamNG.Earth as usual, then open **Pause → Mods → BeamNG.Earth → Add-ons → Add from GitHub**. Paste this repository's URL and click **Install** on the Business Signs card. [Repository](https://github.com/wyo-backroads/Beamngearth-Business-Signs)
 
-1. Download and extract `BeamNG-Earth-Storefront-Signs-Installer.zip`. [GitHub release](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/tag/v0.1.0)
-2. Close the regular BeamNG.Earth launcher. On Windows, run `Install.cmd`. On Linux, run `python3 addon.py install` from the extracted directory.
-3. Run `Play.cmd` in the same directory on Windows, or `python3 addon.py play` on Linux. Leave its server window open.
-4. Start BeamNG.drive normally and choose **Freeroam → BeamNG.Earth**. Drive past street-level shops to see their signs.
+You can also put `beamng-earth-business-signs.zip` in your BeamNG.drive `mods` folder as-is and restart the game. [Download the game mod](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/latest)
 
-Installation uses a separate companion server and download cache. It uses your installed BeamNG.Earth game mod and checks its version at install and launch. If you use a custom BeamNG.drive user folder, pass `--user-dir "path to your user folder"` to the installer. The installer also accepts `--overture-only` to skip the optional direct OpenStreetMap lookup.
+In **Freeroam → BeamNG.Earth**, drive along a commercial street with 3D buildings enabled. Signs appear as nearby places and building walls load. Overture Places supplies mapped names and categories. The mod uses a localized category label if the bundled glyphs can't draw a mapped name. Businesses without a name in the Places API can't be placed by this add-on.
 
-If BeamNG.Earth is missing from Freeroam after a game update, re-enable the mod in BeamNG.drive's Mods menu.
+## Remove
 
-## Uninstall
+Use **Turn off** or **Remove** on the add-on card. For a manual install, remove the ZIP from the game's Mods Manager. If you installed the old v0.1.0 companion server, close it and use its `Uninstall.cmd` before returning to your regular BeamNG.Earth launcher.
 
-Close the add-on server window and run `Uninstall.cmd` on Windows or `python3 addon.py uninstall` on Linux. This removes the add-on's server, Python environment, and cache. Start the normal BeamNG.Earth launcher to return to your usual setup.
-
-## Map and language coverage
-
-The first pass uses Overture Places. The add-on also checks OpenStreetMap US Layercake for `shop`, `amenity`, and `healthcare` tags. When a background download delivers relevant places, the nearby affected tiles update. Placement needs a matching rendered building and a clear façade, so coverage depends on the local mapping. The category catalog includes 50 language variants. Local variants and scripts depend on the map's names and the bundled fonts.
-
-Map data © OpenStreetMap contributors via OpenStreetMap US Layercake, ODbL. Overture Places attribution and the font licenses are included in the installer. [OpenStreetMap attribution](https://www.openstreetmap.org/copyright) · [Layercake datasets](https://layercake.openstreetmap.us/layers/)
-
-## Build from source
-
-Use a clean checkout of the pinned `v1.10.1-beta` tag. For a sparse checkout, include `server/`, the root Python files, `mod/beamng_earth/lua/ge/extensions/beamngEarth/core.lua`, and `mod/beamng_earth/ui/ui-vue/mods/beamngEarth/maplayers.js`. The build applies the feature patch to a temporary copy and writes the installer ZIP to `dist/`.
+## Build
 
 ```sh
-python3 tools/build_release.py /path/to/BeamNG.Earth
+python3 tools/build_game_mod.py
 ```
+
+The build writes the game ZIP to `dist/`. Game code lives under `mod/`. The earlier companion is available at the `v0.1.0` tag. [Legacy release](https://github.com/wyo-backroads/Beamngearth-Business-Signs/releases/tag/v0.1.0)
