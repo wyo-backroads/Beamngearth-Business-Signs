@@ -17,11 +17,12 @@ SOURCE = ROOT / "feature" / "server"
 FONT_DIR = SOURCE / "storefront-fonts"
 SIGN_FONTS = ROOT / "tools" / "fonts"
 ASSETS = ROOT / "mod" / "art" / "businessSigns"
+LABELS = Path(__file__).with_name("sign_labels.json")
 COUNTRIES_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/"
                  "geojson/ne_110m_admin_0_countries.geojson")
 COUNTRIES_HASH = "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f"
-ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 MAX_RECTS = 384
+CIVIC = {"townhall", "police", "hospital"}
 
 sys.path.insert(0, str(SOURCE))
 from storefrontlocale import TRANSLATIONS, language_for  # noqa: E402
@@ -45,7 +46,7 @@ def rectangles(image):
 
 
 def rasterize(font, value):
-    """A cropped grayscale mask and its bearings from the baseline origin."""
+    """A cropped grayscale mask of the complete label."""
     left, top, right, bottom = font.getbbox(value, anchor="ls")
     if right <= left or bottom <= top:
         return None
@@ -54,56 +55,32 @@ def rasterize(font, value):
     box = image.getbbox()
     if box is None:
         return None
-    return image.crop(box), left + box[0], top + box[1]
+    return image.crop(box)
 
 
-def load_font(entry, size, layout_engine):
-    font = ImageFont.truetype(str(entry["file"]), size, layout_engine=layout_engine)
+def load_font(entry):
+    font = ImageFont.truetype(str(entry["file"]), 38, layout_engine=ImageFont.Layout.RAQM)
     if "weight" in entry:
         font.set_variation_by_axes([entry["weight"]])
     return font
 
 
-def glyphs(coverage):
-    """Bake simple glyphs as compact rectangle runs, ordered by preferred font."""
-    result = {}
-    for entry in coverage:
-        if entry.get("requires_shaping"):
-            continue
-        font = load_font(entry, 18, ImageFont.Layout.BASIC)
-        for low, high in entry["ranges"]:
-            for code in range(low, high + 1):
-                if str(code) in result:
-                    continue
-                char = chr(code)
-                if not char.isprintable():
-                    continue
-                shape = rasterize(font, char)
-                if shape is None:
-                    continue
-                image, x, y = shape
-                rects = rectangles(image)
-                if not rects:
-                    continue
-                encoded = "".join(ALPHABET[coordinate] for rect in rects for coordinate in rect)
-                result[str(code)] = [round(font.getlength(char), 2), x, y, encoded]
-    return result
-
-
-def headings(coverage):
+def headings(coverage, labels):
     """Shape complete category names so ligatures and right-to-left text work in the game."""
     fonts = []
     for entry in coverage:
-        font = load_font(entry, 38, ImageFont.Layout.RAQM)
+        font = load_font(entry)
         codes = {code for low, high in entry["ranges"] for code in range(low, high + 1)}
         fonts.append((font, codes))
     result = {}
-    for value in sorted({label for row in TRANSLATIONS.values() for label in row.values()}):
+    for value in sorted({label for row in labels.values() for label in row.values()}):
         codes = {ord(char) for char in value if char not in "\u200c\u200d"}
         font = next((font for font, covered in fonts if codes <= covered), None)
         if font is None:
             raise ValueError(f"No font covers {value!r}")
-        image, _, _ = rasterize(font, value)
+        image = rasterize(font, value)
+        if image is None:
+            raise ValueError(f"No visible lettering for {value!r}")
         for height in (22, 18, 15, 12):
             scale = min(1, height / image.height, 240 / image.width)
             size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
@@ -158,6 +135,19 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
+def sign_labels():
+    names = json.loads(LABELS.read_bytes())
+    if names.keys() != TRANSLATIONS.keys():
+        raise ValueError("Fictional sign locales do not match the supported languages")
+    labels = {}
+    for language, localized in names.items():
+        defaults = TRANSLATIONS[language]
+        if localized.keys() != defaults.keys() - CIVIC:
+            raise ValueError(f"Incomplete fictional storefront labels for {language}")
+        labels[language] = {**localized, **{key: defaults[key] for key in sorted(CIVIC)}}
+    return labels
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--countries", type=Path, help="use a local copy of the pinned Natural Earth GeoJSON")
@@ -176,9 +166,9 @@ def main():
     fallback = json.loads((FONT_DIR / "coverage.json").read_bytes())
     coverage = [dict(preferred, file=SIGN_FONTS / preferred["file"])]
     coverage.extend(dict(entry, file=FONT_DIR / entry["file"]) for entry in fallback)
+    labels = sign_labels()
     write_json(ASSETS / "countries.json", country_data(json.loads(geography)))
-    write_json(ASSETS / "glyphs.json", glyphs(coverage))
-    write_json(ASSETS / "headings.json", {"labels": TRANSLATIONS, "shapes": headings(coverage)})
+    write_json(ASSETS / "headings.json", {"labels": labels, "shapes": headings(coverage, labels)})
     shutil.copyfile(FONT_DIR / "OFL.txt", ASSETS / "FONT-OFL.txt")
     shutil.copyfile(SIGN_FONTS / "RobotoCondensed-OFL.txt", ASSETS / "RobotoCondensed-OFL.txt")
 

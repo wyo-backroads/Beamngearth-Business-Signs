@@ -15,7 +15,7 @@ M.categories = {
 local aliases = {
   bakery = 'bakery', bagel_shop = 'bakery', pastry_shop = 'bakery', casual_eatery = 'bakery',
   pharmacy = 'pharmacy', drugstore = 'pharmacy', pharmacy_and_drug_store = 'pharmacy',
-  bar = 'bar', pub = 'bar', cafe = 'cafe', coffee_shop = 'cafe', restaurant = 'restaurant',
+  bar = 'bar', pub = 'pub', cafe = 'cafe', coffee_shop = 'cafe', restaurant = 'restaurant',
   fast_food = 'fast_food', fast_food_restaurant = 'fast_food',
   supermarket = 'supermarket', superstore = 'supermarket', grocery_store = 'supermarket',
   convenience = 'convenience', convenience_store = 'convenience',
@@ -52,10 +52,10 @@ function M.filter(rows)
   if type(rows) ~= 'table' then return result end
   for _, row in ipairs(rows) do
     if type(row) == 'table' and coordinates(row.lat, row.lon) and not closed[text(row.open):lower()] then
-      local id, name, kind = text(row.id), text(row.name), category(row.category)
-      if id ~= '' and name ~= '' and kind and not seen[id] then
+      local id, kind = text(row.id), category(row.category)
+      if id ~= '' and kind and not seen[id] then
         seen[id] = true
-        result[#result + 1] = {id = id, category = kind, name = name, lat = row.lat, lon = row.lon}
+        result[#result + 1] = {id = id, category = kind, lat = row.lat, lon = row.lon}
       end
     end
   end

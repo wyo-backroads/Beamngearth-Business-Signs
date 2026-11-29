@@ -1,6 +1,6 @@
 Storefront lettering is derived from Roboto Condensed Bold and Google's Noto
 fonts, distributed under the SIL Open Font License 1.1. See RobotoCondensed-OFL.txt
-and FONT-OFL.txt. The add-on bundles glyph geometry and shaped headings.
+and FONT-OFL.txt. The add-on bundles shaped lettering as geometry.
 
 Roboto Condensed source:
 https://github.com/google/fonts/tree/ae50998cbcab558ae1f047ad5c724ec7261980ca/ofl/robotocondensed

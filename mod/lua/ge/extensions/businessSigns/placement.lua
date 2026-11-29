@@ -2,6 +2,7 @@ local M = {}
 
 local EDGE_CLEARANCE = 0.35
 local TENANT_GAP = 0.35
+local DUPLICATE_PIN_DISTANCE = 0.75
 local MIN_WIDTH = 1.65
 local MAX_SIGNS = 24
 local MAX_PER_BUILDING = 6
@@ -79,7 +80,7 @@ local function footprints(api, rows, alt)
           end
           buildings[#buildings + 1] = {
             id = tostring(row.id or i), area = math.abs(twiceArea) / 2, points = points,
-            minX = minX, minY = minY, maxX = maxX, maxY = maxY, slots = {}, count = 0, names = {},
+            minX = minX, minY = minY, maxX = maxX, maxY = maxY, slots = {}, pins = {},
           }
         end
       end
@@ -209,30 +210,40 @@ local function panel(ray, host, buildings, wall, slot, place, z)
     local sx, sy, dx, dy = confirmWall(ray, wall, x, y, height, slot.width)
     if sx then
       return {
-        id = place.id, label = place.label, category = place.category, country = place.country,
-        language = place.language, x = sx, y = sy, z = height, dx = dx, dy = dy,
+        id = place.id, category = place.category, x = sx, y = sy, z = height, dx = dx, dy = dy,
         width = slot.width, height = PANEL_HEIGHT,
       }
     end
   end
 end
 
+local function isDuplicatePin(pins, place)
+  for _, pin in ipairs(pins) do
+    if pin.category == place.category
+        and squared(place.x - pin.x, place.y - pin.y) <= DUPLICATE_PIN_DISTANCE * DUPLICATE_PIN_DISTANCE then
+      return true
+    end
+  end
+  return false
+end
+
 -- Sign positions are in the current anchor's frame. The caller invalidates them on rebase.
 -- Return the panel back center and a unit tangent which points right when viewed from outside.
-function M.place(api, places, rows, pose)
+function M.place(api, places, rows, pose, labels)
   local signs = {}
   if not (api and type(api.toGame) == 'function' and castRayStatic and vec3
-          and pose and finite(pose.x) and finite(pose.y) and finite(pose.z)) then return signs end
+          and pose and finite(pose.x) and finite(pose.y) and finite(pose.z) and type(labels) == 'table') then return signs end
   local candidates = {}
   for _, p in ipairs(places or {}) do
-    local label = p.label or p.name
+    local label = labels[p.category]
     if p.id and type(label) == 'string' and label:match('%S') and finite(p.lat) and finite(p.lon) then
       local x, y = api.toGame(p.lat, p.lon, pose.alt)
       if finite(x) and finite(y) then
         local distance2 = squared(x - pose.x, y - pose.y)
         if distance2 <= MAX_DISTANCE * MAX_DISTANCE then
-          candidates[#candidates + 1] = { id = tostring(p.id), label = label, category = p.category,
-                                         country = p.country, language = p.language, x = x, y = y, distance2 = distance2 }
+          local characters = #(label:gsub('[\128-\191]', ''))
+          candidates[#candidates + 1] = { id = tostring(p.id), category = p.category, x = x, y = y, distance2 = distance2,
+                                         width = clamp(0.30 * characters + 0.8, 2.2, 7.5) }
         end
       end
     end
@@ -261,21 +272,18 @@ function M.place(api, places, rows, pose)
       if contains(building, place.x, place.y) and (not host or building.area < host.area
           or (building.area == host.area and building.id < host.id)) then host = building end
     end
-    local nameKey = tostring(place.category) .. '\0' .. place.label:lower()
-    if host and host.count < MAX_PER_BUILDING and not seen[place.id] and not host.names[nameKey] then
-      local characters = #(place.label:gsub('[\128-\191]', ''))
-      local desiredWidth = clamp(0.30 * characters + 0.8, 2.2, 7.5)
+    if host and #host.pins < MAX_PER_BUILDING and not seen[place.id] and not isDuplicatePin(host.pins, place) then
       local sign
       for _, wall in ipairs(facades(host, place, nodes, pose.z)) do
         local slots = host.slots[wall.index] or {}
-        for _, slot in ipairs(freeSlots(slots, wall, desiredWidth)) do
+        for _, slot in ipairs(freeSlots(slots, wall, place.width)) do
           sign = panel(ray, host, buildings, wall, slot, place, pose.z)
           if sign then
             slots[#slots + 1] = { first = slot.center - slot.width / 2, last = slot.center + slot.width / 2 }
             table.sort(slots, function(a, b) return a.first < b.first end)
             host.slots[wall.index] = slots
             signs[#signs + 1] = sign
-            host.count, host.names[nameKey], seen[place.id] = host.count + 1, true, true
+            host.pins[#host.pins + 1], seen[place.id] = place, true
             break
           end
         end

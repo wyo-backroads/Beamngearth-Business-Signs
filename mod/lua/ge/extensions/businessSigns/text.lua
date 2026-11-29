@@ -1,19 +1,13 @@
--- Game-side sign text. Names use compact glyph masks. Category headings are
--- whole lines shaped at build time, including scripts with contextual shaping.
+-- Fictional category labels are shaped at build time, including scripts with contextual shaping.
 local M = {}
 
 local assetRoot = '/art/businessSigns/'
-local alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'
-local value = {}
-for i = 1, #alphabet do value[alphabet:byte(i)] = i - 1 end
-local maxRects, maxChars = 384, 60
 local data, nextRead = {}, {}
 local retrySeconds = 2
 local countryNames
 
 local function validAsset(name, result)
   if type(result) ~= 'table' then return false end
-  if name == 'glyphs' then return type(result['65'] or result[65]) == 'table' end
   if name == 'headings' then
     return type(result.labels) == 'table' and type(result.labels.en) == 'table' and type(result.shapes) == 'table'
   end
@@ -36,10 +30,8 @@ local function asset(name)
 end
 
 function M.ready()
-  local glyphs, headings = asset('glyphs'), asset('headings')
-  if not glyphs and not headings then return false, 'sign lettering files are not ready' end
-  -- Include availability in the renderer cache key so fallback headings can be replaced by mapped names.
-  return true, nil, (glyphs and 1 or 0) + (headings and 2 or 0)
+  if not asset('headings') then return false, 'sign lettering is not ready' end
+  return true
 end
 
 local function trim(text)
@@ -86,62 +78,12 @@ function M.language(country, override, lat, lon)
   return 'en'
 end
 
-local function codepoint(char)
-  local a, b, c, d = char:byte(1, 4)
-  if d then return (a - 240) * 262144 + (b - 128) * 4096 + (c - 128) * 64 + d - 128 end
-  if c then return (a - 224) * 4096 + (b - 128) * 64 + c - 128 end
-  if b then return (a - 192) * 64 + b - 128 end
-  return a
+function M.labels(language)
+  local headings = asset('headings')
+  return headings and (headings.labels[language] or headings.labels.en)
 end
 
-local function addGlyph(rects, glyph, cursor)
-  local dx, dy, packed = glyph[2] + cursor, glyph[3], glyph[4]
-  for i = 1, #packed, 4 do
-    local a, b, c, d = packed:byte(i, i + 3)
-    rects[#rects + 1] = {value[a] + dx, value[b] + dy, value[c] + dx, value[d] + dy}
-  end
-end
-
-local function namePlan(name)
-  local glyphs = asset('glyphs')
-  if not glyphs then return nil end
-  local rects, cursor, count = {}, 0, 0
-  local ellipsis = glyphs['8230'] or glyphs[8230]
-  local spare = ellipsis and #ellipsis[4] / 4 or 0
-  for char in name:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
-    local gap = char == ' ' or char == '\194\160' or char == '\227\128\128'
-    local code = not gap and codepoint(char)
-    local glyph = code and (glyphs[tostring(code)] or glyphs[code])
-    if not gap and not glyph then return nil end
-    if count >= maxChars or glyph and #rects + #glyph[4] / 4 > maxRects - spare then
-      if ellipsis then addGlyph(rects, ellipsis, cursor) end
-      break
-    end
-    if glyph then
-      addGlyph(rects, glyph, cursor)
-      cursor = cursor + glyph[1]
-    else
-      cursor = cursor + 5
-    end
-    count = count + 1
-  end
-  if #rects == 0 then return nil end
-
-  local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-  for _, rect in ipairs(rects) do
-    x0, y0 = math.min(x0, rect[1]), math.min(y0, rect[2])
-    x1, y1 = math.max(x1, rect[3]), math.max(y1, rect[4])
-  end
-  for _, rect in ipairs(rects) do
-    rect[1], rect[2], rect[3], rect[4] = rect[1] - x0, rect[2] - y0, rect[3] - x0, rect[4] - y0
-  end
-  return {width = x1 - x0, height = y1 - y0, rects = rects}
-end
-
-function M.plan(name, category, language)
-  name = trim(name)
-  local plan = name ~= '' and namePlan(name)
-  if plan then return plan end
+function M.plan(category, language)
   local headings = asset('headings')
   if not headings then return nil end
   local labels = headings.labels[language] or headings.labels.en

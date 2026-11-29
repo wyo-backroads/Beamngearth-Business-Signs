@@ -104,7 +104,12 @@ local function updateSigns(api, pose)
 
   local place = api.place()
   local language = text.language(place and place.country, nil, pose.lat, pose.lon)
-  local signs = placement.place(api, response.places, response.buildings, pose)
+  local labels = text.labels(language)
+  if not labels then
+    rendererResult, rendererError = 'failed', 'sign lettering is not ready'
+    return
+  end
+  local signs = placement.place(api, response.places, response.buildings, pose, labels)
   placedCount = #signs
   for _, sign in ipairs(signs) do
     sign.language = sign.language or language

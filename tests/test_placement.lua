@@ -9,13 +9,14 @@ local function rect(id, x0, y0, x1, y1)
   return { id = id, outline = { {y0,x0}, {y1,x0}, {y1,x1}, {y0,x1}, {y0,x0} }, class = 'retail' }
 end
 
-local function poi(id, x, y, label)
-  return { id = id, lat = y, lon = x, name = label, category = 'bakery', country = 'DE' }
+local function poi(id, x, y, category)
+  return { id = id, lat = y, lon = x, category = category or 'bakery' }
 end
 
 local buildings = {rect('b', 0, 0, 12, 8)}
 local api = {toGame = function(lat, lon) return lon, lat, 0 end}
 local pose = {x = 6, y = -5, z = 0, alt = 0}
+local labels = {bakery = 'Ofenfreunde', cafe = 'Kaffeepause'}
 function vec3(x, y, z) return {x=x, y=y, z=z} end
 
 local function mockCollision(wallRise, frontY, slope, wallX)
@@ -52,17 +53,21 @@ local function mockCollision(wallRise, frontY, slope, wallX)
 end
 
 mockCollision(7, 0.3, 0.06, true)
-local signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, buildings, pose)
+local onlyCategory = setmetatable(poi('p', 6, 1), {__index = function(_, key)
+  assert(key ~= 'name' and key ~= 'label', 'placement read a mapped name')
+end})
+local signs = placement.place(api, {onlyCategory}, buildings, pose, labels)
 assert(#signs == 1)
 close(signs[1].x, 6)
 close(signs[1].y, 0.292)
 close(signs[1].z, 3.15)
 close(signs[1].dx, 1 / math.sqrt(1 + 0.06 * 0.06))
 close(signs[1].dy, 0.06 / math.sqrt(1 + 0.06 * 0.06))
-assert(signs[1].label == 'Bäckerei' and signs[1].country == 'DE')
+close(signs[1].width, 0.30 * #labels.bakery + 0.8)
+assert(signs[1].category == 'bakery' and signs[1].label == nil)
 
 mockCollision(3.0, 0, 0, true)
-signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, buildings, pose)
+signs = placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels)
 assert(#signs == 1)
 close(signs[1].z, 2.55)
 
@@ -75,35 +80,41 @@ map = {
     b = {pos = vec3(20, 13, 0)},
   }} end,
 }
-signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, buildings, pose)
+signs = placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels)
 assert(#signs == 1)
 close(signs[1].y, 8.008)
 close(signs[1].dx, -1)
 road.drivability = 0
-signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, buildings, pose)
+signs = placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels)
 close(signs[1].y, -0.008)
 map = nil
 
-signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei'), poi('p2', 6.05, 1, 'Patisserie'),
-                              poi('p3', 6.07, 1, 'Bäckerei')}, buildings, pose)
+signs = placement.place(api, {poi('p', 4, 1), poi('p2', 8, 1), poi('p3', 3.9, 1),
+                              poi('p2', 10, 1)}, buildings, pose, labels)
 assert(#signs == 2)
+assert(signs[1].id == 'p' and signs[2].id == 'p2')
+assert(signs[1].category == signs[2].category)
 local room = math.abs(signs[2].x - signs[1].x) - (signs[1].width + signs[2].width) / 2
 assert(room >= 0.349)
 
+signs = placement.place(api, {poi('p', 6, 1), poi('different-category', 6.05, 1, 'cafe')}, buildings, pose, labels)
+assert(#signs == 2, 'nearby pins for different business categories can coexist')
+assert(#placement.place(api, {poi('undefined-category', 6, 1, 'unlisted')}, buildings, pose, labels) == 0)
+
 local shared = {buildings[1], rect('s', 0, -6, 12, 0)}
-signs = placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, shared, pose)
+signs = placement.place(api, {poi('p', 6, 1)}, shared, pose, labels)
 assert(#signs == 1 and signs[1].y > 0)
-assert(#placement.place(api, {poi('outside', 6, -1, 'Café')}, buildings, pose) == 0)
-assert(#placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, {rect('bad', 0, 0, 12, 8),
-  {id='bad2', outline={{0,0}, {0,12}, {8,12}, {nil,0}, {0,0}}, class='retail'}}, pose) == 1)
-assert(#placement.place(api, {poi('p', 6, 1, 'Bäckerei')},
-  {{id='bad2', outline={{0,0}, {0,12}, {8,12}, {nil,0}, {0,0}}, class='retail'}}, pose) == 0)
+assert(#placement.place(api, {poi('outside', 6, -1, 'cafe')}, buildings, pose, labels) == 0)
+assert(#placement.place(api, {poi('p', 6, 1)}, {rect('bad', 0, 0, 12, 8),
+  {id='bad2', outline={{0,0}, {0,12}, {8,12}, {nil,0}, {0,0}}, class='retail'}}, pose, labels) == 1)
+assert(#placement.place(api, {poi('p', 6, 1)},
+  {{id='bad2', outline={{0,0}, {0,12}, {8,12}, {nil,0}, {0,0}}, class='retail'}}, pose, labels) == 0)
 
 mockCollision(0, 0, 0, true)
-assert(#placement.place(api, {poi('p', 6, 1, 'Bäckerei')}, buildings, pose) == 0)
+assert(#placement.place(api, {poi('p', 6, 1)}, buildings, pose, labels) == 0)
 
 local rays = mockCollision(0, 0, 0, true)
 local many = {}
-for i = 1, 100 do many[i] = poi('p' .. tostring(i), 6, 1, 'Business ' .. tostring(i)) end
-assert(#placement.place(api, many, buildings, pose) == 0 and rays() <= 384)
+for i = 1, 100 do many[i] = poi('p' .. tostring(i), 6, 1) end
+assert(#placement.place(api, many, buildings, pose, labels) == 0 and rays() <= 384)
 print('Storefront façade placement passed')

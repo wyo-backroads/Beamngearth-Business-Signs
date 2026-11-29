@@ -23,6 +23,7 @@ local rows = {
   row('g', 'grocery_store', 'Alimentación Sol'),
   row('r', 'books_music_and_video_store', 'Librairie espagnole'),
   row('u', 'bar', 'Le Pont'),
+  row('u2', 'pub', 'Real Pub'),
   row('f', 'fast_food_restaurant', 'Comida rápida'),
   row('b', 'bakery', 'Duplicate ID'),
   row('c1', 'bakery', 'Old bakery', 'closed'),
@@ -39,13 +40,11 @@ local rows = {
 }
 
 local found = places.filter(rows)
-local expected = {'bakery', 'pharmacy', 'townhall', 'police', 'hospital', 'shop', 'supermarket', 'shop', 'bar', 'fast_food'}
+local expected = {'bakery', 'pharmacy', 'townhall', 'police', 'hospital', 'shop', 'supermarket', 'shop', 'bar', 'pub', 'fast_food', 'bakery'}
 assert(#found == #expected)
 for i, category in ipairs(expected) do assert(found[i].category == category, found[i].category) end
-assert(found[1].name == 'Boulangerie Saint-Honoré')
-assert(found[2].name == 'Pharmacie du Marché')
-assert(found[3].name == '市役所')
-assert(found[5].name == 'مستشفى المدينة')
+for _, place in ipairs(found) do assert(place.name == nil and place.label == nil) end
+assert(found[#found].id == 'n', 'accept categorized places even when the API row has no usable name')
 assert(found[4].id == 'a' and found[4].lat == 48.85 and found[4].lon == 2.35)
 assert(#places.filter(nil) == 0)
 print('Storefront Places filtering passed')

@@ -169,7 +169,7 @@ local function batchesFor(signs)
   local batches = {}
   local batch
   for _, sign in ipairs(signs) do
-    local lettering = text.plan(sign.label, sign.category, sign.language)
+    local lettering = text.plan(sign.category, sign.language)
     if lettering and lettering.width > 0 and lettering.height > 0 and #lettering.rects <= MAX_LETTER_QUADS then
       local quads = 5 + #lettering.rects
       if not batch or #batch.positions / 4 + quads > MAX_QUADS then
@@ -211,7 +211,7 @@ local function keyFor(signs)
   for i, sign in ipairs(signs) do
     local coords = string.format('%.3f %.3f %.3f %.6f %.6f %.3f %.3f',
                                  sign.x, sign.y, sign.z, sign.dx, sign.dy, sign.width, sign.height)
-    fields[i] = table.concat({tostring(sign.id), sign.label or '', sign.category or '', sign.language or '', coords}, '\0')
+    fields[i] = table.concat({tostring(sign.id), sign.category or '', sign.language or '', coords}, '\0')
   end
   -- Distance ordering changes as the player moves. Only the order of a list
   -- that can overflow the batches affects which signs are shown.
@@ -229,12 +229,12 @@ function M.replace(signs)
   if #active > 0 and not scenetree.findObject(GROUP) then
     active, activeBank, lastKey = {}, 0, nil
   end
-  local ready, why, assets = text.ready()
+  local ready, why = text.ready()
   if not ready then
     warn(why)
     return false, why
   end
-  local key = assets .. '\0' .. keyFor(signs)
+  local key = keyFor(signs)
   if key == lastKey then return true end
   local new = {}
   -- Keep the displayed bank alive until the other bank finishes importing.

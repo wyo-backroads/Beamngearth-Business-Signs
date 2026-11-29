@@ -5,13 +5,12 @@ local rebasing = false
 local pose = { x = 0, y = 0, lat = 48.85, lon = 2.35, anchorLat = 48.85, anchorLon = 2.35 }
 
 package.loaded['businessSigns/version'] = dofile('mod/lua/ge/extensions/businessSigns/version.lua')
-package.loaded['businessSigns/places'] = {
-  categories = {'bakery'},
-  filter = function(p) return p end,
-}
+package.loaded['businessSigns/places'] = dofile('mod/lua/ge/extensions/businessSigns/places.lua')
 package.loaded['businessSigns/placement'] = {
-  place = function(_, p, buildings)
+  place = function(_, p, buildings, _, labels)
     assert(buildings[1].id == 'footprint')
+    assert(labels.bakery == 'Boulangerie du Bourg')
+    assert(p[1].name == nil and p[1].label == nil)
     return canPlace and p or {}
   end,
 }
@@ -27,6 +26,10 @@ package.loaded['businessSigns/text'] = {
     assert(country == 'France' and override == nil and lat == pose.lat and lon == pose.lon)
     return 'fr'
   end,
+  labels = function(language)
+    assert(language == 'fr')
+    return {bakery = 'Boulangerie du Bourg'}
+  end,
 }
 
 beamngEarth_api = {
@@ -37,7 +40,7 @@ beamngEarth_api = {
   pose = function() return pose end,
   place = function() return {country = 'France'} end,
   buildings = function(lat, lon, opts, callback)
-    assert(lat == pose.lat and lon == pose.lon and opts.categories[1] == 'bakery')
+    assert(lat == pose.lat and lon == pose.lon and opts.categories[1] == 'group:shop')
     queryCalls[#queryCalls + 1] = callback
     return #queryCalls
   end,
@@ -46,7 +49,7 @@ beamngEarth_api = {
 local extension = assert(loadfile('mod/lua/ge/extensions/beamngBusinessSigns.lua'))()
 local function result(id)
   return {complete = true, buildings = {{id = 'footprint'}},
-    places = {{id = id, label = 'Boulangerie', category = 'bakery'}}}
+    places = {{id = id, name = 'Actual Business Name', category = 'bakery', lat = pose.lat, lon = pose.lon}}}
 end
 
 extension.onExtensionLoaded()
